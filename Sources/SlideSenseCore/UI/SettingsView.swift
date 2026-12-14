@@ -90,7 +90,10 @@ struct SettingsTabContent: View {
     @ObservedObject var store: SettingsStore
     @ObservedObject var permissionState: PermissionState
 
-    @State private var showRestoreConfirmation = false
+    // Held as a plain `State` value rather than `@State`: newer SDKs implement
+    // `@State` as a macro whose plugin ships only with Xcode, so the attribute
+    // fails to build with the Command Line Tools alone.
+    private let showRestoreConfirmation = State(initialValue: false)
 
     var body: some View {
         Group {
@@ -337,7 +340,7 @@ struct SettingsTabContent: View {
 
             Section {
                 Button("Restore Defaults…") {
-                    showRestoreConfirmation = true
+                    showRestoreConfirmation.wrappedValue = true
                 }
                 .buttonStyle(.bordered)
             } header: {
@@ -349,7 +352,7 @@ struct SettingsTabContent: View {
             }
         }
         .formStyle(.grouped)
-        .alert("Restore default settings?", isPresented: $showRestoreConfirmation) {
+        .alert("Restore default settings?", isPresented: showRestoreConfirmation.projectedValue) {
             Button("Cancel", role: .cancel) {}
             Button("Restore Defaults", role: .destructive) {
                 store.resetToDefaults()
