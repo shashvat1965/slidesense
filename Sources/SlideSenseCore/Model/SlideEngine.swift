@@ -190,6 +190,16 @@ public final class SlideEngine {
 
         switch gesture.kind {
         case let .slider(target, edge, startLevel):
+            // Leaving the band towards the centre hands the finger back to the
+            // pointer at once; the small margin absorbs finger wobble.
+            let reach = config.edgeWidth + 0.04
+            let distance = edge == .left ? Double(point.x) : 1 - Double(point.x)
+            if distance > reach {
+                cancel(gesture)
+                gesture.kind = .ignored
+                gesture.moved = false
+                return
+            }
             guard abs(dy) > 0.006 else { return }
             if !gesture.moved {
                 gesture.moved = true

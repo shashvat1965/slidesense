@@ -47,6 +47,29 @@ final class SlideEngineTests: XCTestCase {
         TouchFrame(timestamp: time, contacts: [TouchContact(id: 1, x: x, y: y, isTouching: touching)])
     }
 
+    func testLeavingTheBandReleasesThePointer() {
+        var config = EngineConfiguration()
+        config.edgeWidth = 0.05
+        config.currentVolume = 0.5
+        let (engine, recorder) = makeEngine { $0 = config }
+
+        engine.process(frame(at: 0.0, x: 0.97, y: 0.2))
+        engine.process(frame(at: 0.02, x: 0.97, y: 0.4))
+        XCTAssertTrue(engine.isTrackingSlide)
+        let level = recorder.updates.last?.1
+
+        // Finger heads for the centre and keeps moving: the slide is over.
+        engine.process(frame(at: 0.04, x: 0.5, y: 0.5))
+        engine.process(frame(at: 0.06, x: 0.5, y: 0.9))
+        XCTAssertFalse(engine.isTrackingSlide)
+        XCTAssertEqual(recorder.ends.count, 1)
+        XCTAssertEqual(recorder.updates.last?.1, level)
+
+        // Lifting afterwards does not end it a second time.
+        engine.process(TouchFrame(timestamp: 0.3, contacts: []))
+        XCTAssertEqual(recorder.ends.count, 1)
+    }
+
     func testRightSlideSenseChangesVolume() {
         var config = EngineConfiguration()
         config.currentVolume = 0.5
