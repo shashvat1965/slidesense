@@ -47,6 +47,35 @@ final class SlideEngineTests: XCTestCase {
         TouchFrame(timestamp: time, contacts: [TouchContact(id: 1, x: x, y: y, isTouching: touching)])
     }
 
+    func testLiftReportedByOneFrameStartsTheNextSlideFromTheNewLevel() {
+        var config = EngineConfiguration()
+        config.currentBrightness = 1.0
+        config.rightEdge = .brightness
+        config.quickMuteEnabled = false
+        let engine = SlideEngine()
+        engine.configuration = { config }
+        engine.modifiers = { [] }
+        let recorder = Recorder()
+        engine.delegate = recorder
+
+        // First slide: top to middle, then the pad sends a single "off" frame.
+        engine.process(frame(at: 0.0, x: 0.99, y: 0.95))
+        engine.process(frame(at: 0.1, x: 0.99, y: 0.6))
+        engine.process(frame(at: 0.2, x: 0.99, y: 0.5))
+        engine.process(frame(at: 0.21, x: 0.99, y: 0.5, touching: false))
+        let afterFirst = recorder.updates.last?.1 ?? 1
+        XCTAssertLessThan(afterFirst, 0.5)
+        config.currentBrightness = afterFirst
+        let firstSlideUpdates = recorder.updates.count
+
+        // Finger lands at the top again after a pause and slides down.
+        engine.process(frame(at: 0.8, x: 0.99, y: 0.95))
+        engine.process(frame(at: 0.9, x: 0.99, y: 0.9))
+        // Before the fix the level jumped back up to where the first slide began.
+        XCTAssertTrue(recorder.updates.dropFirst(firstSlideUpdates).allSatisfy { $0.1 < afterFirst })
+        XCTAssertEqual(recorder.ends.count, 1)
+    }
+
     func testRightSlideSenseChangesVolume() {
         var config = EngineConfiguration()
         config.currentVolume = 0.5

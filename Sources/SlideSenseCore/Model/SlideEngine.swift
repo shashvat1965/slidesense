@@ -91,6 +91,14 @@ public final class SlideEngine {
         let config = configuration()
         let active = frame.activeContacts
 
+        // The pad often reports a lift with only one or two "off" frames and
+        // then goes silent, so a finger landing after a pause is a new gesture
+        // that must start from the current level, not resume the old slide.
+        if let stale = gesture, !active.isEmpty, frame.timestamp - stale.lastSeen > 0.12 {
+            finish(stale, at: frame.timestamp, config: config)
+            gesture = nil
+        }
+
         if var current = gesture {
             if active.isEmpty {
                 current.lostFrames += 1

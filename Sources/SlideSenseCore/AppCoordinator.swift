@@ -19,6 +19,7 @@ public final class AppCoordinator: NSObject, StatusItemDataSource {
 
     private var observers: [NSObjectProtocol] = []
     private var lastTouchRefresh: TimeInterval = 0
+    private var lastFrameTime: TimeInterval = 0
     private var frozen = false
     private var freezeCursorEnabled = true
     private var hapticsEnabled = true
@@ -133,8 +134,12 @@ public final class AppCoordinator: NSObject, StatusItemDataSource {
         // fresh by the CoreAudio/DisplayServices callbacks, but re-read once when
         // a finger lands so a change made without a notification cannot make the
         // slide jump. Nothing here runs while the pad is untouched.
-        if !engine.isTrackingSlide, frame.activeContacts.count == 1,
-           frame.timestamp - lastTouchRefresh > 0.25 {
+        // A finger landing after a pause starts a new slide even if the engine
+        // never saw the lift, so its starting level must be re-read too.
+        let landed = frame.timestamp - lastFrameTime > 0.12
+        lastFrameTime = frame.timestamp
+        if frame.activeContacts.count == 1,
+           landed || (!engine.isTrackingSlide && frame.timestamp - lastTouchRefresh > 0.25) {
             lastTouchRefresh = frame.timestamp
             brightness.refresh()
             refreshSnapshot()
